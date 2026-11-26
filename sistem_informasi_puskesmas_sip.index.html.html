@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIP - Sistem Informasi Puskesmas Terpadu</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN untuk Grafik Laporan -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdfa;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #10b981;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #059669;
+        }
+        /* Print Styles untuk Export PDF yang rapi */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Area Tersembunyi untuk Pencetakan PDF -->
+    <div id="print-area" class="hidden"></div>
+
+    <!-- ==================== HALAMAN LOGIN (FLOWMAP START -> LOGIN -> RBAC) ==================== -->
+    <section id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-100">
+        <div class="bg-white rounded-2xl shadow-xl border border-emerald-100 w-full max-w-md overflow-hidden">
+            <!-- Header Card -->
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-6 text-white text-center relative">
+                <div class="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
+                    <i class="fa-solid fa-hospital-user text-3xl text-white"></i>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">Sistem Informasi Puskesmas</h1>
+                <p class="text-emerald-100 text-sm mt-1">Pelayanan Kesehatan Terpadu & Rekam Medis Digital</p>
+            </div>
+
+            <!-- Form Login -->
+            <form id="login-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Username Petugas <span class="text-xs text-slate-400">(Teks)</span></label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i class="fa-solid fa-user-doctor"></i>
+                        </span>
+                        <input type="text" id="login-username" required placeholder="Masukkan username (misal: dr_andi)"
+                            class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">PIN / Password <span class="text-xs text-slate-400">(Angka / Integer)</span></label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input type="password" id="login-pin" inputmode="numeric" pattern="[0-9]*" required placeholder="Masukkan PIN angka (misal: 123456)"
+                            class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm">
+                    </div>
+                    <p id="pin-error" class="text-xs text-rose-600 mt-1 hidden"><i class="fa-solid fa-circle-exclamation mr-1"></i>PIN harus berupa angka (integer) minimal 4 digit!</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Hak Akses Modul (RBAC)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </span>
+                        <select id="login-role" class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm bg-white">
+                            <option value="ALL">Super Admin / Kepala Puskesmas (Semua Modul A - F)</option>
+                            <option value="A">Petugas Pendaftaran (Modul A - Registrasi)</option>
+                            <option value="B">Perawat / Pemeriksa (Modul B - Pemeriksaan)</option>
+                            <option value="C">Ahli Gizi (Modul C - Gizi)</option>
+                            <option value="D">Bidan KIA (Modul D - Kesehatan Ibu & Anak)</option>
+                            <option value="E">Dokter Poli (Modul E - Diagnosa)</option>
+                            <option value="F">Petugas Rekam Medis (Modul F - Laporan RM & AI)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+                        <span>Masuk ke Aplikasi SIP</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <div class="bg-sky-50 border border-sky-100 rounded-xl p-3 text-xs text-sky-800 flex items-start gap-2">
+                    <i class="fa-solid fa-circle-info text-sky-600 mt-0.5"></i>
+                    <div>
+                        <strong>Info Login Cepat:</strong> Gunakan username apa saja (contoh: <code>admin</code>) dan PIN angka (contoh: <code>1234</code>). Data dummy pasien & rekam medis telah dimuat otomatis ke <code>localStorage</code>.
+                    </div>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- ==================== APLIKASI UTAMA (DASHBOARD & MODUL A - F) ==================== -->
+    <div id="main-app" class="hidden flex-1 flex flex-col lg:flex-row min-h-screen">
+        
+        <!-- Sidebar Navigasi -->
+        <aside id="sidebar" class="bg-white border-r border-slate-200 w-full lg:w-72 flex-shrink-0 flex flex-col justify-between transition-all z-30">
+            <div>
+                <!-- Brand Header -->
+                <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm">
+                            <i class="fa-solid fa-staff-snake text-lg"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 leading-tight">SIP TERPADU</h2>
+                            <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">v2.5 Flowmap</span>
+                        </div>
+                    </div>
+                    <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100">
+                        <i class="fa-solid fa-bars text-xl"></i>
+                    </button>
+                </div>
+
+                <!-- User Profile Info -->
+                <div class="p-4 mx-3 mt-4 bg-gradient-to-r from-emerald-50 to-sky-50 rounded-xl border border-emerald-100">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm" id="user-avatar">AD</div>
+                        <div class="overflow-hidden">
+                            <p class="text-sm font-semibold text-slate-800 truncate" id="display-username">Petugas</p>
+                            <p class="text-xs text-emerald-700 font-medium truncate" id="display-role">Role RBAC</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Menu Navigasi Modul (RBAC Controlled) -->
+                <nav id="nav-menu" class="p-3 space-y-1 mt-2">
+                    <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Alur Pelayanan (Flowmap)</p>
+                    
+                    <button data-module="A" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold">A</span>
+                        <span class="flex-1 text-left">Modul Registrasi</span>
+                        <i class="fa-solid fa-address-card text-xs opacity-60"></i>
+                    </button>
+
+                    <button data-module="B" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                        <span class="w-6 h-6 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold">B</span>
+                        <span class="flex-1 text-left">Modul Pemeriksaan</span>
+                        <i class="fa-solid fa-stethoscope text-xs opacity-60"></i>
+                    </button>
+
+                    <button data-module="C" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                        <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">C</span>
+                        <span class="flex-1 text-left">Modul Gizi</span>
+                        <i class="fa-solid fa-apple-whole text-xs opacity-60"></i>
+                    </button>
+
+                    <button data-module="D" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                        <span class="w-6 h-6 rounded-lg bg-pink-100 text-pink-700 flex items-center justify-center text-xs font-bold">D</span>
+                        <span class="flex-1 text-left">Modul KIA</span>
+                        <i class="fa-solid fa-person-breastfeeding text-xs opacity-60"></i>
+                    </button>
+
+                    <button data-module="E" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                        <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">E</span>
+                        <span class="flex-1 text-left">Modul Diagnosa</span>
+                        <i class="fa-solid fa-file-medical text-xs opacity-60"></i>
+                    </button>
+
+                    <button data-module="F" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                        <span class="w-6 h-6 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center text-xs font-bold">F</span>
+                        <span class="flex-1 text-left">Modul Laporan RM & AI</span>
+                        <i class="fa-solid fa-chart-pie text-xs opacity-60"></i>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="p-4 border-t border-slate-100 space-y-2">
+                <button id="reset-demo-btn" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-100 transition" title="Kembalikan data awal jika terhapus">
+                    <i class="fa-solid fa-rotate"></i> Reset Data Demo
+                </button>
+                <button id="logout-btn" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">
+                    <i class="fa-solid fa-right-from-bracket"></i> Keluar / Ganti Role
+                </button>
+            </div>
+        </aside>
+
+        <!-- Konten Utama -->
+        <main class="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+            <!-- Top Bar Status -->
+            <header class="bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-4 sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 text-xs text-emerald-600 font-semibold uppercase tracking-wider">
+                        <i class="fa-solid fa-diagram-project"></i>
+                        <span id="breadcrumb-code">FLOWMAP NODE A</span>
+                    </div>
+                    <h1 id="module-title" class="text-xl font-bold text-slate-800">Modul Registrasi Pasien</h1>
+                </div>
+
+                <!-- Ringkasan Cepat Data Tersimpan -->
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs">
+                        <i class="fa-solid fa-users text-emerald-600"></i>
+                        <span class="text-slate-600">Total Pasien (A.1):</span>
+                        <strong id="header-patient-count" class="text-emerald-700 text-sm">0</strong>
+                    </div>
+                    <div class="bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs">
+                        <i class="fa-solid fa-database text-sky-600"></i>
+                        <span class="text-slate-600">Storage:</span>
+                        <strong class="text-sky-700">Aktif</strong>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Container Modul Dinamis -->
+            <div class="p-4 sm:p-6 lg:p-8 space-y-6 flex-1">
+
+                <!-- ==================== MODUL A: REGISTRASI PASIEN ==================== -->
+                <section id="module-A" class="module-section space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <!-- Form Input Registrasi -->
+                        <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                            <div class="flex items-center gap-3 mb-5 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-user-plus"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Input Data Pasien Baru</h3>
+                                    <p class="text-xs text-slate-500">Alur: Input &rarr; Validasi &rarr; Simpan ke Data Pasien (A.1)</p>
+                                </div>
+                            </div>
+
+                            <form id="form-registrasi" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Nama Lengkap Pasien <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="reg-nama" required placeholder="Contoh: Siti Aminah"
+                                        class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">NIK (16 Digit Angka) <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="reg-nik" maxlength="16" required placeholder="Contoh: 3507123456780001"
+                                        class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm font-mono">
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">Tanggal Lahir <span class="text-rose-500">*</span></label>
+                                        <input type="date" id="reg-tgllahir" required
+                                            class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">Jenis Kelamin</label>
+                                        <select id="reg-jk" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm bg-white">
+                                            <option value="Perempuan">Perempuan</option>
+                                            <option value="Laki-laki">Laki-laki</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Alamat Lengkap <span class="text-rose-500">*</span></label>
+                                    <textarea id="reg-alamat" rows="2" required placeholder="Jl. Merdeka No. 12, Kec. Lowokwaru, Malang"
+                                        class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></textarea>
+                                </div>
+                                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-floppy-disk"></i> Proses Simpan Data Pasien
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Display Data Pasien (Node A.1 & A.2) -->
+                        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Display Data Pasien Terdaftar (A.1 / A.2)</h3>
+                                    <p class="text-xs text-slate-500">Database pasien aktif yang terhubung ke seluruh poli</p>
+                                </div>
+                                <div class="relative w-full sm:w-64">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                                    <input type="text" id="search-pasien" placeholder="Cari nama atau NIK..."
+                                        class="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                                            <th class="py-3 px-3 rounded-tl-lg">No. RM</th>
+                                            <th class="py-3 px-3">Nama & NIK</th>
+                                            <th class="py-3 px-3">Tgl Lahir / Usia</th>
+                                            <th class="py-3 px-3">Alamat</th>
+                                            <th class="py-3 px-3 rounded-tr-lg text-center">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-pasien-body" class="divide-y divide-slate-100 text-sm">
+                                        <!-- Diisi via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== MODUL B: PEMERIKSAAN & ANTROPOMETRI ==================== -->
+                <section id="module-B" class="module-section hidden space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <!-- Form Pemeriksaan -->
+                        <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                            <div class="flex items-center gap-3 mb-5 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-heart-pulse"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Input Pemeriksaan & Antropometri</h3>
+                                    <p class="text-xs text-slate-500">Pilih Pasien (A.1) &rarr; Simpan & Analisis ke DB</p>
+                                </div>
+                            </div>
+
+                            <form id="form-pemeriksaan" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Pasien (A.1) <span class="text-rose-500">*</span></label>
+                                    <select id="pem-pasien" required class="pasien-selector w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none text-sm bg-white"></select>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Berat Badan (kg) *</label>
+                                        <input type="number" step="0.1" id="pem-bb" required placeholder="60.5"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Tinggi Badan (cm) *</label>
+                                        <input type="number" step="0.1" id="pem-tb" required placeholder="165"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none text-sm">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Tekanan Darah (mmHg) *</label>
+                                        <input type="text" id="pem-td" required placeholder="120/80"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Suhu Tubuh (°C) *</label>
+                                        <input type="number" step="0.1" id="pem-suhu" required placeholder="36.6"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none text-sm">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Keluhan Utama Pasien *</label>
+                                    <textarea id="pem-keluhan" rows="2" required placeholder="Contoh: Demam sejak 2 hari lalu disertai pusing ringan"
+                                        class="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none text-sm"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-microscope"></i> Simpan & Analisis Pemeriksaan
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Riwayat & Output PDF/Word (Node B.1) -->
+                        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Riwayat Pemeriksaan & Hasil Analisis (B.1)</h3>
+                                    <p class="text-xs text-slate-500">Tersimpan di localStorage & DB Hasil Analisis</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="exportModuleData('pemeriksaan', 'pdf')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-pdf"></i> Export PDF
+                                    </button>
+                                    <button onclick="exportModuleData('pemeriksaan', 'word')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-word"></i> Export Word
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                                            <th class="py-3 px-3">Tanggal & Pasien</th>
+                                            <th class="py-3 px-3">Antropometri & Vital</th>
+                                            <th class="py-3 px-3">Analisis Otomatis</th>
+                                            <th class="py-3 px-3">Keluhan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-pemeriksaan-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== MODUL C: GIZI ==================== -->
+                <section id="module-C" class="module-section hidden space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                            <div class="flex items-center gap-3 mb-5 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-wheat-awn"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Input Data Gizi & Antropometri</h3>
+                                    <p class="text-xs text-slate-500">Pilih Pasien (A.1) &rarr; Kalkulasi IMT & Intervensi Gizi</p>
+                                </div>
+                            </div>
+
+                            <form id="form-gizi" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Pasien (A.1) *</label>
+                                    <select id="gizi-pasien" required class="pasien-selector w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm bg-white"></select>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">BB (kg) *</label>
+                                        <input type="number" step="0.1" id="gizi-bb" required placeholder="55.0"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">TB (cm) *</label>
+                                        <input type="number" step="0.1" id="gizi-tb" required placeholder="160"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">LILA (cm) *</label>
+                                        <input type="number" step="0.1" id="gizi-lila" required placeholder="24.5"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Intervensi / Konseling Gizi *</label>
+                                    <textarea id="gizi-intervensi" rows="2" required placeholder="Contoh: Pemberian PMT Pemulihan, edukasi diet seimbang tinggi protein"
+                                        class="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-calculator"></i> Simpan & Analisis Status Gizi
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Riwayat Gizi (Node C.1) -->
+                        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Display Riwayat Gizi (C.1)</h3>
+                                    <p class="text-xs text-slate-500">Hasil analisis IMT, LILA, dan intervensi gizi pasien</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="exportModuleData('gizi', 'pdf')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-pdf"></i> Export PDF
+                                    </button>
+                                    <button onclick="exportModuleData('gizi', 'word')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-word"></i> Export Word
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                                            <th class="py-3 px-3">Tanggal & Pasien</th>
+                                            <th class="py-3 px-3">Ukuran (BB/TB/LILA)</th>
+                                            <th class="py-3 px-3">IMT & Status Gizi</th>
+                                            <th class="py-3 px-3">Intervensi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-gizi-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== MODUL D: KIA (KESEHATAN IBU & ANAK) ==================== -->
+                <section id="module-D" class="module-section hidden space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                            <div class="flex items-center gap-3 mb-5 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-baby"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Input Data Layanan KIA</h3>
+                                    <p class="text-xs text-slate-500">Pilih Pasien (A.1) &rarr; Simpan & Analisis KIA (D.1)</p>
+                                </div>
+                            </div>
+
+                            <form id="form-kia" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Pasien (A.1) *</label>
+                                    <select id="kia-pasien" required class="pasien-selector w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm bg-white"></select>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Jenis Layanan KIA *</label>
+                                        <select id="kia-jenis" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm bg-white">
+                                            <option value="ANC (Pemeriksaan Ibu Hamil)">ANC (Pemeriksaan Ibu Hamil)</option>
+                                            <option value="Imunisasi Dasar Anak">Imunisasi Dasar Anak</option>
+                                            <option value="Pelayanan KB">Pelayanan KB</option>
+                                            <option value="Pemantauan Tumbuh Kembang">Pemantauan Tumbuh Kembang</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Usia Kehamilan / Anak *</label>
+                                        <input type="text" id="kia-usia" required placeholder="Contoh: 24 Minggu / 9 Bulan"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Status Risiko KIA *</label>
+                                    <select id="kia-risiko" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm bg-white">
+                                        <option value="Normal / Risiko Rendah">Normal / Risiko Rendah</option>
+                                        <option value="Perlu Pemantauan Khusus">Perlu Pemantauan Khusus</option>
+                                        <option value="Risiko Tinggi (Risti)">Risiko Tinggi (Risti)</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Catatan Bidan & Tindakan *</label>
+                                    <textarea id="kia-catatan" rows="2" required placeholder="Contoh: DJJ 144x/menit reguler, diberikan tablet Fe dan kalsium"
+                                        class="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-notes-medical"></i> Simpan & Analisis Data KIA
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Riwayat KIA (Node D.1) -->
+                        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Display Riwayat KIA (D.1)</h3>
+                                    <p class="text-xs text-slate-500">Rekam pelayanan ibu hamil, imunisasi, dan KB</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="exportModuleData('kia', 'pdf')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-pdf"></i> Export PDF
+                                    </button>
+                                    <button onclick="exportModuleData('kia', 'word')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-word"></i> Export Word
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                                            <th class="py-3 px-3">Tanggal & Pasien</th>
+                                            <th class="py-3 px-3">Layanan & Usia</th>
+                                            <th class="py-3 px-3">Analisis Risiko</th>
+                                            <th class="py-3 px-3">Catatan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-kia-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== MODUL E: DIAGNOSA ==================== -->
+                <section id="module-E" class="module-section hidden space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                            <div class="flex items-center gap-3 mb-5 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-user-doctor"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Input Data Diagnosa Dokter</h3>
+                                    <p class="text-xs text-slate-500">Pilih Pasien (A.1) &rarr; Kode ICD-10 & Terapi Obat</p>
+                                </div>
+                            </div>
+
+                            <form id="form-diagnosa" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Pasien (A.1) *</label>
+                                    <select id="diag-pasien" required class="pasien-selector w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white"></select>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Kode ICD-10 *</label>
+                                        <input type="text" id="diag-icd" required placeholder="J06.9"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-mono uppercase">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Diagnosa Utama *</label>
+                                        <input type="text" id="diag-nama" required placeholder="Infeksi Saluran Pernapasan Akut (ISPA)"
+                                            class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Tindak Lanjut Pelayanan</label>
+                                    <select id="diag-tindak" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white">
+                                        <option value="Rawat Jalan (Selesai)">Rawat Jalan (Selesai)</option>
+                                        <option value="Kontrol Ulang 3 Hari">Kontrol Ulang 3 Hari</option>
+                                        <option value="Rujuk RSUD / Faskes Lanjutan">Rujuk RSUD / Faskes Lanjutan</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Resep Obat & Tindakan Medis *</label>
+                                    <textarea id="diag-resep" rows="2" required placeholder="Contoh: Paracetamol 500mg 3x1, Vitamin C 1x1, Istirahat cukup"
+                                        class="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-file-signature"></i> Simpan & Analisis Diagnosa
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Riwayat Diagnosa -->
+                        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Display Riwayat Diagnosa Pasien</h3>
+                                    <p class="text-xs text-slate-500">Catatan klinis ICD-10, terapi obat, dan status rujukan</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="exportModuleData('diagnosa', 'pdf')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-pdf"></i> Export PDF
+                                    </button>
+                                    <button onclick="exportModuleData('diagnosa', 'word')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-word"></i> Export Word
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                                            <th class="py-3 px-3">Tanggal & Pasien</th>
+                                            <th class="py-3 px-3">ICD-10 & Diagnosa</th>
+                                            <th class="py-3 px-3">Resep & Tindakan</th>
+                                            <th class="py-3 px-3">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-diagnosa-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== MODUL F: LAPORAN RM, GRAFIK & ANALISIS AI ==================== -->
+                <section id="module-F" class="module-section hidden space-y-6">
+                    
+                    <!-- Sub-Navigasi Tab dalam Modul F sesuai cabang bawah Flowmap F -->
+                    <div class="bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap gap-2">
+                        <button onclick="switchSubTabF('input-rm')" id="tab-btn-input-rm" class="subtab-f-btn px-4 py-2 rounded-xl text-sm font-semibold bg-teal-600 text-white transition flex items-center gap-2">
+                            <i class="fa-solid fa-folder-plus"></i> 1. Input & Riwayat Laporan RM
+                        </button>
+                        <button onclick="switchSubTabF('grafik-laporan')" id="tab-btn-grafik-laporan" class="subtab-f-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-2">
+                            <i class="fa-solid fa-chart-column"></i> 2. Grafik Laporan Terpadu (A.2 & B.1)
+                        </button>
+                        <button onclick="switchSubTabF('analisis-ai')" id="tab-btn-analisis-ai" class="subtab-f-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> 3. Analisis Laporan AI (C.1, D.1 & Semua Data)
+                        </button>
+                    </div>
+
+                    <!-- TAB 1: INPUT & RIWAYAT LAPORAN RM -->
+                    <div id="subtab-input-rm" class="subtab-f-content grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                            <div class="flex items-center gap-3 mb-5 pb-3 border-b border-slate-100">
+                                <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-file-waveform"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Input Rekap Laporan RM</h3>
+                                    <p class="text-xs text-slate-500">Pilih Pasien (A.1) &rarr; Validasi Berkas RM</p>
+                                </div>
+                            </div>
+
+                            <form id="form-laporan-rm" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Pasien (A.1) *</label>
+                                    <select id="rm-pasien" required class="pasien-selector w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none text-sm bg-white"></select>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Unit Layanan Terakhir *</label>
+                                        <select id="rm-unit" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none text-sm bg-white">
+                                            <option value="Poli Umum">Poli Umum</option>
+                                            <option value="Poli Gizi">Poli Gizi</option>
+                                            <option value="Poli KIA / KB">Poli KIA / KB</option>
+                                            <option value="IGD / Tindakan">IGD / Tindakan</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Jenis Kepesertaan *</label>
+                                        <select id="rm-jaminan" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none text-sm bg-white">
+                                            <option value="BPJS Kesehatan (JKN)">BPJS Kesehatan (JKN)</option>
+                                            <option value="Pasien Umum">Pasien Umum</option>
+                                            <option value="KIS / Jamkesda">KIS / Jamkesda</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Ringkasan Rekam Medis & Kelengkapan Berkas *</label>
+                                    <textarea id="rm-ringkasan" rows="2" required placeholder="Contoh: Berkas RM lengkap, resume medis telah diverifikasi kepala rekam medis"
+                                        class="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none text-sm"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-check-double"></i> Simpan & Analisis Laporan RM
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Display Riwayat Data Laporan RM</h3>
+                                    <p class="text-xs text-slate-500">Arsip rekapitulasi rekam medis pasien puskesmas</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="exportModuleData('laporan_rm', 'pdf')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-pdf"></i> Export PDF
+                                    </button>
+                                    <button onclick="exportModuleData('laporan_rm', 'word')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-file-word"></i> Export Word
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                                            <th class="py-3 px-3">Tanggal & Pasien</th>
+                                            <th class="py-3 px-3">Unit & Jaminan</th>
+                                            <th class="py-3 px-3">Ringkasan RM</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-rm-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: GRAFIK LAPORAN TERPADU (NODE A.2 & B.1) -->
+                    <div id="subtab-grafik-laporan" class="subtab-f-content hidden space-y-6">
+                        <!-- KPI Summary Cards -->
+                        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4" id="kpi-cards-container">
+                            <!-- Diisi via JS -->
+                        </div>
+
+                        <!-- Charts Grid -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                                <h4 class="font-bold text-slate-800 mb-1">Statistik Kunjungan & Pelayanan Lintas Modul</h4>
+                                <p class="text-xs text-slate-500 mb-4">Integrasi data Registrasi (A.2), Pemeriksaan (B.1), Gizi (C.1), KIA (D.1), & Diagnosa</p>
+                                <div class="h-64">
+                                    <canvas id="chart-modul"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                                <h4 class="font-bold text-slate-800 mb-1">Distribusi Status Gizi & Antropometri</h4>
+                                <p class="text-xs text-slate-500 mb-4">Klasifikasi IMT pasien berdasarkan hasil pemeriksaan & poli gizi</p>
+                                <div class="h-64">
+                                    <canvas id="chart-gizi"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 lg:col-span-2">
+                                <h4 class="font-bold text-slate-800 mb-1">Sebaran Layanan KIA & Profil Demografi Pasien</h4>
+                                <p class="text-xs text-slate-500 mb-4">Proporsi pelayanan kesehatan ibu & anak serta komposisi gender pasien terdaftar</p>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 h-60">
+                                    <div class="h-full"><canvas id="chart-kia"></canvas></div>
+                                    <div class="h-full"><canvas id="chart-gender"></canvas></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 3: ANALISIS LAPORAN AI (NODE C.1, D.1 & INTEGRASI SEMUA MODUL) -->
+                    <div id="subtab-analisis-ai" class="subtab-f-content hidden space-y-6">
+                        <div class="bg-gradient-to-r from-teal-700 via-emerald-700 to-sky-700 rounded-2xl p-6 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+                            <div class="flex items-center gap-4">
+                                <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center text-2xl">
+                                    <i class="fa-solid fa-robot"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl font-bold">Asisten Analitik Klinis & Manajemen Puskesmas (AI)</h3>
+                                    <p class="text-emerald-100 text-sm">Menganalisis seluruh data localStorage (Registrasi, Pemeriksaan, Gizi, KIA, Diagnosa, RM) secara real-time.</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="generateAIAnalysis()" class="bg-white text-emerald-800 hover:bg-emerald-50 font-semibold px-4 py-2.5 rounded-xl text-sm shadow transition flex items-center gap-2">
+                                    <i class="fa-solid fa-arrows-rotate"></i> Perbarui Analisis AI
+                                </button>
+                                <button onclick="exportAIReport('pdf')" class="bg-rose-500 hover:bg-rose-600 text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow transition flex items-center gap-2">
+                                    <i class="fa-solid fa-file-pdf"></i> Cetak PDF
+                                </button>
+                                <button onclick="exportAIReport('word')" class="bg-sky-500 hover:bg-sky-600 text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow transition flex items-center gap-2">
+                                    <i class="fa-solid fa-file-word"></i> Unduh Word
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Hasil Output Analisis AI -->
+                        <div id="ai-report-container" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <!-- Diisi otomatis oleh fungsi generateAIAnalysis() -->
+                        </div>
+                    </div>
+
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== SCRIPT LOGIKA SISTEM & FLOWMAP ==================== -->
+    <script>
+        // ==================== 1. INISIALISASI STATE & LOCALSTORAGE ====================
+        const STORAGE_KEYS = {
+            PASIEN: 'data_pasien',
+            PEMERIKSAAN: 'riwayat_pemeriksaan',
+            GIZI: 'riwayat_gizi',
+            KIA: 'riwayat_kia',
+            DIAGNOSA: 'riwayat_diagnosa',
+            LAPORAN_RM: 'laporan_rm'
+        };
+
+        let currentUser = null;
+        let chartsInstance = {};
+
+        // Data Dummy Awal agar sistem langsung siap uji coba
+        const DEFAULT_DATA = {
+            [STORAGE_KEYS.PASIEN]: [
+                { id: 'RM-2026-001', nama: 'Siti Aminah', nik: '3507124508920001', tglLahir: '1992-08-05', jk: 'Perempuan', alamat: 'Jl. Soekarno Hatta No. 45, Malang' },
+                { id: 'RM-2026-002', nama: 'Budi Santoso', nik: '3507121203850002', tglLahir: '1985-03-12', jk: 'Laki-laki', alamat: 'Jl. Gajayana No. 18, Lowokwaru, Malang' },
+                { id: 'RM-2026-003', nama: 'Ananda Putri', nik: '3507126111240003', tglLahir: '2024-11-21', jk: 'Perempuan', alamat: 'Perum Permata Jingga Blok C-4, Malang' },
+                { id: 'RM-2026-004', nama: 'Hendra Wijaya', nik: '3507120907780004', tglLahir: '1978-07-09', jk: 'Laki-laki', alamat: 'Jl. Ijen Nirwana No. 10, Malang' }
+            ],
+            [STORAGE_KEYS.PEMERIKSAAN]: [
+                { id: 'PEM-01', tanggal: '2026-11-25', pasienId: 'RM-2026-001', pasienNama: 'Siti Aminah', bb: 58, tb: 160, td: '115/75', suhu: 36.5, keluhan: 'Kontrol rutin kehamilan trimester 2', analisis: 'IMT 22.7 (Normal) | Tanda Vital Stabil' },
+                { id: 'PEM-02', tanggal: '2026-11-26', pasienId: 'RM-2026-002', pasienNama: 'Budi Santoso', bb: 82, tb: 170, td: '145/92', suhu: 37.8, keluhan: 'Pusing tengkuk dan demam ringan', analisis: 'IMT 28.4 (Overweight) | Waspada Hipertensi & Subfebris' }
+            ],
+            [STORAGE_KEYS.GIZI]: [
+                { id: 'GZ-01', tanggal: '2026-11-25', pasienId: 'RM-2026-003', pasienNama: 'Ananda Putri', bb: 10.2, tb: 82, lila: 14.5, imt: '15.2', statusGizi: 'Gizi Baik (Normal)', intervensi: 'Lanjutkan ASI & MPASI kaya protein hewani' },
+                { id: 'GZ-02', tanggal: '2026-11-26', pasienId: 'RM-2026-002', pasienNama: 'Budi Santoso', bb: 82, tb: 170, lila: 31.0, imt: '28.4', statusGizi: 'Risiko Obesitas (Overweight)', intervensi: 'Konseling diet rendah garam & lemak jenuh (DASH Diet)' }
+            ],
+            [STORAGE_KEYS.KIA]: [
+                { id: 'KIA-01', tanggal: '2026-11-25', pasienId: 'RM-2026-001', pasienNama: 'Siti Aminah', jenis: 'ANC (Pemeriksaan Ibu Hamil)', usia: '24 Minggu', risiko: 'Normal / Risiko Rendah', catatan: 'TFU sesuai usia kehamilan, DJJ 142x/mnt, diberikan Tablet Tambah Darah' },
+                { id: 'KIA-02', tanggal: '2026-11-26', pasienId: 'RM-2026-003', pasienNama: 'Ananda Putri', jenis: 'Imunisasi Dasar Anak', usia: '24 Bulan', risiko: 'Normal / Risiko Rendah', catatan: 'Imunisasi booster DPT-HB-Hib, suhu pasca suntik normal' }
+            ],
+            [STORAGE_KEYS.DIAGNOSA]: [
+                { id: 'DG-01', tanggal: '2026-11-26', pasienId: 'RM-2026-002', pasienNama: 'Budi Santoso', icd: 'I10', diagnosa: 'Essential (Primary) Hypertension', tindak: 'Kontrol Ulang 3 Hari', resep: 'Amlodipine 5mg 1x1, Paracetamol 500mg (bila pusing/demam)' },
+                { id: 'DG-02', tanggal: '2026-11-26', pasienId: 'RM-2026-004', pasienNama: 'Hendra Wijaya', icd: 'J06.9', diagnosa: 'Acute Upper Respiratory Infection (ISPA)', tindak: 'Rawat Jalan (Selesai)', resep: 'Amoxicillin 500mg 3x1, Ambroxol 30mg 3x1, Vitamin C' }
+            ],
+            [STORAGE_KEYS.LAPORAN_RM]: [
+                { id: 'LRM-01', tanggal: '2026-11-25', pasienId: 'RM-2026-001', pasienNama: 'Siti Aminah', unit: 'Poli KIA / KB', jaminan: 'BPJS Kesehatan (JKN)', ringkasan: 'Kunjungan K4 ANC terpadu lengkap dengan pemeriksaan lab & gizi' },
+                { id: 'LRM-02', tanggal: '2026-11-26', pasienId: 'RM-2026-002', pasienNama: 'Budi Santoso', unit: 'Poli Umum', jaminan: 'BPJS Kesehatan (JKN)', ringkasan: 'Terintegrasi pemeriksaan vital, konseling gizi hipertensi, dan terapi dokter' }
+            ]
+        };
+
+        // Fungsi Helper LocalStorage
+        function initStorage() {
+            Object.keys(DEFAULT_DATA).forEach(key => {
+                if (!localStorage.getItem(key)) {
+                    localStorage.setItem(key, JSON.stringify(DEFAULT_DATA[key]));
+                }
+            });
+        }
+
+        function getData(key) {
+            try {
+                return JSON.parse(localStorage.getItem(key)) || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveData(key, dataArray) {
+            localStorage.setItem(key, JSON.stringify(dataArray));
+            refreshAllUI();
+        }
+
+        // Toast Notification (Pengganti alert)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                info: 'bg-sky-600 text-white border-sky-700'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            toast.className = `${colors[type]} border px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium transform transition-all duration-300 translate-x-0 pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-base"></i><span class="flex-1">${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==================== 2. LOGIKA LOGIN & RBAC (FLOWMAP KIRI) ====================
+        const ROLE_LABELS = {
+            'ALL': 'Super Admin (Akses Semua Modul)',
+            'A': 'Petugas Registrasi (Modul A)',
+            'B': 'Perawat Pemeriksa (Modul B)',
+            'C': 'Ahli Gizi (Modul C)',
+            'D': 'Bidan KIA (Modul D)',
+            'E': 'Dokter Poli (Modul E)',
+            'F': 'Kepala Rekam Medis (Modul F)'
+        };
+
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const pin = document.getElementById('login-pin').value.trim();
+            const role = document.getElementById('login-role').value;
+            const pinError = document.getElementById('pin-error');
+
+            // Validasi flowmap: username text, login integer
+            if (!username || !/^\d{4,}$/.test(pin)) {
+                pinError.classList.remove('hidden');
+                showToast('Validasi gagal! Username harus diisi dan PIN berupa angka minimal 4 digit.', 'error');
+                return;
+            }
+            pinError.classList.add('hidden');
+
+            currentUser = { username, role };
+            document.getElementById('display-username').textContent = username;
+            document.getElementById('display-role').textContent = ROLE_LABELS[role];
+            document.getElementById('user-avatar').textContent = username.substring(0, 2).toUpperCase();
+
+            // Terapkan RBAC pada menu navigasi
+            applyRBAC(role);
+
+            // Transisi layar
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            showToast(`Selamat datang, ${username}! Login berhasil.`, 'success');
+        });
+
+        function applyRBAC(role) {
+            const navButtons = document.querySelectorAll('.nav-btn');
+            let firstAllowedModule = null;
+
+            navButtons.forEach(btn => {
+                const mod = btn.getAttribute('data-module');
+                if (role === 'ALL' || role === mod) {
+                    btn.classList.remove('hidden', 'opacity-40', 'pointer-events-none');
+                    if (!firstAllowedModule) firstAllowedModule = mod;
+                } else {
+                    btn.classList.add('hidden');
+                }
+            });
+
+            if (firstAllowedModule) {
+                switchModule(firstAllowedModule);
+            }
+        }
+
+        // Navigasi antar modul
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mod = btn.getAttribute('data-module');
+                switchModule(mod);
+                // Tutup menu mobile jika terbuka
+                if (window.innerWidth < 1024) {
+                    document.getElementById('nav-menu').classList.add('hidden');
+                }
+            });
+        });
+
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+            document.getElementById('nav-menu').classList.toggle('hidden');
+        });
+
+        function switchModule(mod) {
+            const titles = {
+                'A': { code: 'FLOWMAP NODE A', title: 'Modul Registrasi Pasien' },
+                'B': { code: 'FLOWMAP NODE B', title: 'Modul Pemeriksaan & Antropometri' },
+                'C': { code: 'FLOWMAP NODE C', title: 'Modul Pelayanan & Analisis Gizi' },
+                'D': { code: 'FLOWMAP NODE D', title: 'Modul Kesehatan Ibu dan Anak (KIA)' },
+                'E': { code: 'FLOWMAP NODE E', title: 'Modul Diagnosa Dokter & Terapi' },
+                'F': { code: 'FLOWMAP NODE F', title: 'Modul Laporan RM, Grafik & Analisis AI' }
+            };
+
+            document.getElementById('breadcrumb-code').textContent = titles[mod].code;
+            document.getElementById('module-title').textContent = titles[mod].title;
+
+            // Highlight tombol aktif
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.getAttribute('data-module') === mod) {
+                    btn.classList.add('bg-emerald-600', 'text-white', 'shadow-sm');
+                    btn.classList.remove('text-slate-600', 'hover:bg-emerald-50');
+                } else {
+                    btn.classList.remove('bg-emerald-600', 'text-white', 'shadow-sm');
+                    btn.classList.add('text-slate-600', 'hover:bg-emerald-50');
+                }
+            });
+
+            // Tampilkan section modul
+            document.querySelectorAll('.module-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`module-${mod}`).classList.remove('hidden');
+
+            if (mod === 'F') {
+                renderCharts();
+                generateAIAnalysis();
+            }
+        }
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            currentUser = null;
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('login-pin').value = '';
+            showToast('Anda telah keluar dari sesi petugas.', 'info');
+        });
+
+        document.getElementById('reset-demo-btn').addEventListener('click', () => {
+            Object.keys(DEFAULT_DATA).forEach(key => {
+                localStorage.setItem(key, JSON.stringify(DEFAULT_DATA[key]));
+            });
+            refreshAllUI();
+            showToast('Data demo berhasil dikembalikan ke kondisi awal!', 'success');
+        });
+
+        // ==================== 3. LOGIKA MODUL A: REGISTRASI PASIEN ====================
+        document.getElementById('form-registrasi').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nama = document.getElementById('reg-nama').value.trim();
+            const nik = document.getElementById('reg-nik').value.trim();
+            const tglLahir = document.getElementById('reg-tgllahir').value;
+            const jk = document.getElementById('reg-jk').value;
+            const alamat = document.getElementById('reg-alamat').value.trim();
+
+            if (!/^\d{16}$/.test(nik)) {
+                showToast('NIK harus terdiri dari tepat 16 digit angka!', 'error');
+                return;
+            }
+
+            const listPasien = getData(STORAGE_KEYS.PASIEN);
+            if (listPasien.some(p => p.nik === nik)) {
+                showToast('NIK sudah terdaftar dalam database pasien!', 'error');
+                return;
+            }
+
+            const newId = `RM-2026-${String(listPasien.length + 1).padStart(3, '0')}`;
+            listPasien.unshift({ id: newId, nama, nik, tglLahir, jk, alamat });
+            saveData(STORAGE_KEYS.PASIEN, listPasien);
+
+            this.reset();
+            showToast(`Pasien ${nama} (${newId}) berhasil diregistrasi!`, 'success');
+        });
+
+        document.getElementById('search-pasien').addEventListener('input', renderTablePasien);
+
+        function hitungUsia(tglLahir) {
+            const birth = new Date(tglLahir);
+            const now = new Date();
+            let age = now.getFullYear() - birth.getFullYear();
+            const m = now.getMonth() - birth.getMonth();
+            if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
+            return age >= 0 ? `${age} thn` : 'Bayi';
+        }
+
+        function renderTablePasien() {
+            const keyword = document.getElementById('search-pasien').value.toLowerCase();
+            const list = getData(STORAGE_KEYS.PASIEN).filter(p =>
+                p.nama.toLowerCase().includes(keyword) || p.nik.includes(keyword) || p.id.toLowerCase().includes(keyword)
+            );
+
+            const tbody = document.getElementById('table-pasien-body');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Tidak ada data pasien ditemukan.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(p => `
+                <tr class="hover:bg-emerald-50/40 transition">
+                    <td class="py-3 px-3 font-mono text-xs font-bold text-emerald-700">${p.id}</td>
+                    <td class="py-3 px-3">
+                        <div class="font-semibold text-slate-800">${p.nama}</div>
+                        <div class="text-xs text-slate-500 font-mono">NIK: ${p.nik}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        <div>${p.tglLahir}</div>
+                        <span class="inline-block bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full mt-0.5">${p.jk} • ${hitungUsia(p.tglLahir)}</span>
+                    </td>
+                    <td class="py-3 px-3 text-xs text-slate-600 max-w-xs truncate">${p.alamat}</td>
+                    <td class="py-3 px-3 text-center">
+                        <button onclick="hapusPasien('${p.id}')" class="text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg transition" title="Hapus Pasien">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function hapusPasien(id) {
+            const updated = getData(STORAGE_KEYS.PASIEN).filter(p => p.id !== id);
+            saveData(STORAGE_KEYS.PASIEN, updated);
+            showToast('Data pasien dihapus dari daftar.', 'info');
+        }
+
+        // ==================== 4. LOGIKA MODUL B: PEMERIKSAAN ====================
+        document.getElementById('form-pemeriksaan').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pasienId = document.getElementById('pem-pasien').value;
+            const pasien = getData(STORAGE_KEYS.PASIEN).find(p => p.id === pasienId);
+            if (!pasien) return showToast('Silakan pilih pasien terlebih dahulu!', 'error');
+
+            const bb = parseFloat(document.getElementById('pem-bb').value);
+            const tb = parseFloat(document.getElementById('pem-tb').value);
+            const td = document.getElementById('pem-td').value.trim();
+            const suhu = parseFloat(document.getElementById('pem-suhu').value);
+            const keluhan = document.getElementById('pem-keluhan').value.trim();
+
+            // Analisis otomatis tanda vital & antropometri
+            const imt = (bb / Math.pow(tb / 100, 2)).toFixed(1);
+            let statusIMT = imt < 18.5 ? 'Kurus' : imt < 25 ? 'Normal' : imt < 30 ? 'Overweight' : 'Obesitas';
+            let statusSuhu = suhu >= 37.5 ? 'Demam (Febris)' : 'Suhu Normal';
+            const sistolik = parseInt(td.split('/')[0]) || 120;
+            let statusTD = sistolik >= 140 ? 'Hipertensi' : sistolik < 90 ? 'Hipotensi' : 'TD Normal';
+
+            const analisis = `IMT ${imt} (${statusIMT}) | ${statusTD} | ${statusSuhu}`;
+            const today = new Date().toISOString().split('T')[0];
+
+            const list = getData(STORAGE_KEYS.PEMERIKSAAN);
+            list.unshift({
+                id: `PEM-${Date.now()}`,
+                tanggal: today,
+                pasienId: pasien.id,
+                pasienNama: pasien.nama,
+                bb, tb, td, suhu, keluhan, analisis
+            });
+            saveData(STORAGE_KEYS.PEMERIKSAAN, list);
+            this.reset();
+            showToast('Data pemeriksaan disimpan & dianalisis ke DB!', 'success');
+        });
+
+        function renderTablePemeriksaan() {
+            const list = getData(STORAGE_KEYS.PEMERIKSAAN);
+            const tbody = document.getElementById('table-pemeriksaan-body');
+            tbody.innerHTML = list.map(item => `
+                <tr class="hover:bg-sky-50/40">
+                    <td class="py-3 px-3">
+                        <div class="font-semibold text-slate-800">${item.pasienNama}</div>
+                        <div class="text-xs text-slate-400">${item.tanggal} • ${item.pasienId}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        <div>BB: <strong>${item.bb} kg</strong> | TB: <strong>${item.tb} cm</strong></div>
+                        <div>TD: <strong>${item.td}</strong> | Suhu: <strong>${item.suhu}°C</strong></div>
+                    </td>
+                    <td class="py-3 px-3">
+                        <span class="inline-block bg-sky-100 text-sky-800 text-xs font-medium px-2.5 py-1 rounded-lg">${item.analisis}</span>
+                    </td>
+                    <td class="py-3 px-3 text-xs text-slate-600">${item.keluhan}</td>
+                </tr>
+            `).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada riwayat pemeriksaan.</td></tr>`;
+        }
+
+        // ==================== 5. LOGIKA MODUL C: GIZI ====================
+        document.getElementById('form-gizi').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pasienId = document.getElementById('gizi-pasien').value;
+            const pasien = getData(STORAGE_KEYS.PASIEN).find(p => p.id === pasienId);
+            if (!pasien) return showToast('Pilih pasien terlebih dahulu!', 'error');
+
+            const bb = parseFloat(document.getElementById('gizi-bb').value);
+            const tb = parseFloat(document.getElementById('gizi-tb').value);
+            const lila = parseFloat(document.getElementById('gizi-lila').value);
+            const intervensi = document.getElementById('gizi-intervensi').value.trim();
+
+            const imtVal = bb / Math.pow(tb / 100, 2);
+            const imt = imtVal.toFixed(1);
+            let statusGizi = 'Gizi Baik (Normal)';
+            if (imtVal < 18.5 || lila < 23.5) statusGizi = 'Gizi Kurang / Risiko KEK';
+            else if (imtVal >= 25 && imtVal < 30) statusGizi = 'Gizi Lebih (Overweight)';
+            else if (imtVal >= 30) statusGizi = 'Obesitas';
+
+            const list = getData(STORAGE_KEYS.GIZI);
+            list.unshift({
+                id: `GZ-${Date.now()}`,
+                tanggal: new Date().toISOString().split('T')[0],
+                pasienId: pasien.id,
+                pasienNama: pasien.nama,
+                bb, tb, lila, imt, statusGizi, intervensi
+            });
+            saveData(STORAGE_KEYS.GIZI, list);
+            this.reset();
+            showToast(`Analisis Gizi selesai: ${statusGizi}`, 'success');
+        });
+
+        function renderTableGizi() {
+            const list = getData(STORAGE_KEYS.GIZI);
+            const tbody = document.getElementById('table-gizi-body');
+            tbody.innerHTML = list.map(item => {
+                const badgeColor = item.statusGizi.includes('Normal') ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
+                return `
+                <tr class="hover:bg-amber-50/40">
+                    <td class="py-3 px-3">
+                        <div class="font-semibold text-slate-800">${item.pasienNama}</div>
+                        <div class="text-xs text-slate-400">${item.tanggal} • ${item.pasienId}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        BB: ${item.bb} kg | TB: ${item.tb} cm<br>LILA: <strong>${item.lila} cm</strong>
+                    </td>
+                    <td class="py-3 px-3">
+                        <div class="text-xs font-bold text-slate-700 mb-0.5">IMT: ${item.imt}</div>
+                        <span class="inline-block ${badgeColor} text-xs font-medium px-2 py-0.5 rounded-lg">${item.statusGizi}</span>
+                    </td>
+                    <td class="py-3 px-3 text-xs text-slate-600">${item.intervensi}</td>
+                </tr>
+            `}).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada riwayat gizi.</td></tr>`;
+        }
+
+        // ==================== 6. LOGIKA MODUL D: KIA ====================
+        document.getElementById('form-kia').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pasienId = document.getElementById('kia-pasien').value;
+            const pasien = getData(STORAGE_KEYS.PASIEN).find(p => p.id === pasienId);
+            if (!pasien) return showToast('Pilih pasien terlebih dahulu!', 'error');
+
+            const jenis = document.getElementById('kia-jenis').value;
+            const usia = document.getElementById('kia-usia').value.trim();
+            const risiko = document.getElementById('kia-risiko').value;
+            const catatan = document.getElementById('kia-catatan').value.trim();
+
+            const list = getData(STORAGE_KEYS.KIA);
+            list.unshift({
+                id: `KIA-${Date.now()}`,
+                tanggal: new Date().toISOString().split('T')[0],
+                pasienId: pasien.id,
+                pasienNama: pasien.nama,
+                jenis, usia, risiko, catatan
+            });
+            saveData(STORAGE_KEYS.KIA, list);
+            this.reset();
+            showToast('Data pelayanan KIA berhasil disimpan!', 'success');
+        });
+
+        function renderTableKIA() {
+            const list = getData(STORAGE_KEYS.KIA);
+            const tbody = document.getElementById('table-kia-body');
+            tbody.innerHTML = list.map(item => {
+                const riskClass = item.risiko.includes('Tinggi') ? 'bg-rose-100 text-rose-800' : 'bg-pink-100 text-pink-800';
+                return `
+                <tr class="hover:bg-pink-50/40">
+                    <td class="py-3 px-3">
+                        <div class="font-semibold text-slate-800">${item.pasienNama}</div>
+                        <div class="text-xs text-slate-400">${item.tanggal} • ${item.pasienId}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        <div class="font-semibold text-slate-700">${item.jenis}</div>
+                        <div class="text-slate-500">Usia: ${item.usia}</div>
+                    </td>
+                    <td class="py-3 px-3">
+                        <span class="inline-block ${riskClass} text-xs font-medium px-2.5 py-1 rounded-lg">${item.risiko}</span>
+                    </td>
+                    <td class="py-3 px-3 text-xs text-slate-600">${item.catatan}</td>
+                </tr>
+            `}).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada riwayat KIA.</td></tr>`;
+        }
+
+        // ==================== 7. LOGIKA MODUL E: DIAGNOSA ====================
+        document.getElementById('form-diagnosa').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pasienId = document.getElementById('diag-pasien').value;
+            const pasien = getData(STORAGE_KEYS.PASIEN).find(p => p.id === pasienId);
+            if (!pasien) return showToast('Pilih pasien terlebih dahulu!', 'error');
+
+            const icd = document.getElementById('diag-icd').value.trim().toUpperCase();
+            const diagnosa = document.getElementById('diag-nama').value.trim();
+            const tindak = document.getElementById('diag-tindak').value;
+            const resep = document.getElementById('diag-resep').value.trim();
+
+            const list = getData(STORAGE_KEYS.DIAGNOSA);
+            list.unshift({
+                id: `DG-${Date.now()}`,
+                tanggal: new Date().toISOString().split('T')[0],
+                pasienId: pasien.id,
+                pasienNama: pasien.nama,
+                icd, diagnosa, tindak, resep
+            });
+            saveData(STORAGE_KEYS.DIAGNOSA, list);
+            this.reset();
+            showToast(`Diagnosa (${icd}) berhasil disimpan ke rekam medis!`, 'success');
+        });
+
+        function renderTableDiagnosa() {
+            const list = getData(STORAGE_KEYS.DIAGNOSA);
+            const tbody = document.getElementById('table-diagnosa-body');
+            tbody.innerHTML = list.map(item => `
+                <tr class="hover:bg-indigo-50/40">
+                    <td class="py-3 px-3">
+                        <div class="font-semibold text-slate-800">${item.pasienNama}</div>
+                        <div class="text-xs text-slate-400">${item.tanggal} • ${item.pasienId}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        <span class="font-mono font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded">${item.icd}</span>
+                        <div class="font-medium text-slate-800 mt-1">${item.diagnosa}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs text-slate-600">${item.resep}</td>
+                    <td class="py-3 px-3">
+                        <span class="inline-block bg-slate-100 text-slate-700 text-xs font-medium px-2 py-1 rounded-lg">${item.tindak}</span>
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada riwayat diagnosa.</td></tr>`;
+        }
+
+        // ==================== 8. LOGIKA MODUL F: LAPORAN RM, GRAFIK & ANALISIS AI ====================
+        document.getElementById('form-laporan-rm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pasienId = document.getElementById('rm-pasien').value;
+            const pasien = getData(STORAGE_KEYS.PASIEN).find(p => p.id === pasienId);
+            if (!pasien) return showToast('Pilih pasien terlebih dahulu!', 'error');
+
+            const unit = document.getElementById('rm-unit').value;
+            const jaminan = document.getElementById('rm-jaminan').value;
+            const ringkasan = document.getElementById('rm-ringkasan').value.trim();
+
+            const list = getData(STORAGE_KEYS.LAPORAN_RM);
+            list.unshift({
+                id: `LRM-${Date.now()}`,
+                tanggal: new Date().toISOString().split('T')[0],
+                pasienId: pasien.id,
+                pasienNama: pasien.nama,
+                unit, jaminan, ringkasan
+            });
+            saveData(STORAGE_KEYS.LAPORAN_RM, list);
+            this.reset();
+            showToast('Rekap Laporan RM berhasil disimpan!', 'success');
+        });
+
+        function renderTableRM() {
+            const list = getData(STORAGE_KEYS.LAPORAN_RM);
+            const tbody = document.getElementById('table-rm-body');
+            tbody.innerHTML = list.map(item => `
+                <tr class="hover:bg-teal-50/40">
+                    <td class="py-3 px-3">
+                        <div class="font-semibold text-slate-800">${item.pasienNama}</div>
+                        <div class="text-xs text-slate-400">${item.tanggal} • ${item.pasienId}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        <div class="font-semibold text-teal-700">${item.unit}</div>
+                        <div class="text-slate-500">${item.jaminan}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs text-slate-600">${item.ringkasan}</td>
+                </tr>
+            `).join('') || `<tr><td colspan="3" class="py-6 text-center text-slate-400">Belum ada laporan RM.</td></tr>`;
+        }
+
+        function switchSubTabF(tabName) {
+            document.querySelectorAll('.subtab-f-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`subtab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.subtab-f-btn').forEach(btn => {
+                btn.classList.remove('bg-teal-600', 'text-white');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+            });
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.classList.add('bg-teal-600', 'text-white');
+            activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+
+            if (tabName === 'grafik-laporan') renderCharts();
+            if (tabName === 'analisis-ai') generateAIAnalysis();
+        }
+
+        // Render Grafik Terpadu (Node A.2, B.1, C.1, D.1)
+        function renderCharts() {
+            const pasien = getData(STORAGE_KEYS.PASIEN);
+            const pemeriksaan = getData(STORAGE_KEYS.PEMERIKSAAN);
+            const gizi = getData(STORAGE_KEYS.GIZI);
+            const kia = getData(STORAGE_KEYS.KIA);
+            const diagnosa = getData(STORAGE_KEYS.DIAGNOSA);
+
+            // Render KPI Cards
+            const kpiContainer = document.getElementById('kpi-cards-container');
+            const kpis = [
+                { label: 'Pasien Terdaftar (A.2)', val: pasien.length, icon: 'fa-users', color: 'emerald' },
+                { label: 'Pemeriksaan (B.1)', val: pemeriksaan.length, icon: 'fa-stethoscope', color: 'sky' },
+                { label: 'Layanan Gizi (C.1)', val: gizi.length, icon: 'fa-apple-whole', color: 'amber' },
+                { label: 'Layanan KIA (D.1)', val: kia.length, icon: 'fa-baby', color: 'pink' },
+                { label: 'Diagnosa Dokter (E)', val: diagnosa.length, icon: 'fa-file-medical', color: 'indigo' }
+            ];
+            kpiContainer.innerHTML = kpis.map(k => `
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-${k.color}-100 text-${k.color}-600 flex items-center justify-center text-lg">
+                        <i class="fa-solid ${k.icon}"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">${k.label}</p>
+                        <p class="text-xl font-bold text-slate-800">${k.val}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // Destroy old charts before re-rendering
+            Object.values(chartsInstance).forEach(chart => chart && chart.destroy());
+
+            // 1. Bar Chart Lintas Modul
+            chartsInstance.modul = new Chart(document.getElementById('chart-modul'), {
+                type: 'bar',
+                data: {
+                    labels: ['Registrasi (A.2)', 'Pemeriksaan (B.1)', 'Gizi (C.1)', 'KIA (D.1)', 'Diagnosa (E)'],
+                    datasets: [{
+                        label: 'Jumlah Rekam Data',
+                        data: [pasien.length, pemeriksaan.length, gizi.length, kia.length, diagnosa.length],
+                        backgroundColor: ['#10b981', '#0ea5e9', '#f59e0b', '#ec4899', '#6366f1'],
+                        borderRadius: 8
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // 2. Doughnut Chart Status Gizi
+            const giziNormal = gizi.filter(g => g.statusGizi.includes('Normal')).length;
+            const giziKurang = gizi.filter(g => g.statusGizi.includes('Kurang')).length;
+            const giziLebih = gizi.filter(g => g.statusGizi.includes('Overweight') || g.statusGizi.includes('Obesitas')).length;
+
+            chartsInstance.gizi = new Chart(document.getElementById('chart-gizi'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Gizi Baik (Normal)', 'Gizi Kurang / KEK', 'Overweight / Obesitas'],
+                    datasets: [{
+                        data: [giziNormal, giziKurang, giziLebih],
+                        backgroundColor: ['#10b981', '#f43f5e', '#f59e0b']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // 3. Pie Chart Layanan KIA
+            const ancCount = kia.filter(k => k.jenis.includes('ANC')).length;
+            const imunCount = kia.filter(k => k.jenis.includes('Imunisasi')).length;
+            const kbCount = kia.filter(k => k.jenis.includes('KB') || k.jenis.includes('Tumbuh')).length;
+
+            chartsInstance.kia = new Chart(document.getElementById('chart-kia'), {
+                type: 'pie',
+                data: {
+                    labels: ['ANC Ibu Hamil', 'Imunisasi Anak', 'KB & Tumbuh Kembang'],
+                    datasets: [{
+                        data: [ancCount, imunCount, kbCount],
+                        backgroundColor: ['#ec4899', '#8b5cf6', '#06b6d4']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // 4. Pie Chart Demografi Gender
+            const lk = pasien.filter(p => p.jk === 'Laki-laki').length;
+            const pr = pasien.filter(p => p.jk === 'Perempuan').length;
+            chartsInstance.gender = new Chart(document.getElementById('chart-gender'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Perempuan', 'Laki-laki'],
+                    datasets: [{
+                        data: [pr, lk],
+                        backgroundColor: ['#14b8a6', '#3b82f6']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Mesin Analisis Laporan AI Cerdas (Mengintegrasikan C.1, D.1, B.1, E, A.2)
+        function generateAIAnalysis() {
+            const pasien = getData(STORAGE_KEYS.PASIEN);
+            const pemeriksaan = getData(STORAGE_KEYS.PEMERIKSAAN);
+            const gizi = getData(STORAGE_KEYS.GIZI);
+            const kia = getData(STORAGE_KEYS.KIA);
+            const diagnosa = getData(STORAGE_KEYS.DIAGNOSA);
+
+            const kasusHipertensi = pemeriksaan.filter(p => p.analisis.includes('Hipertensi')).length;
+            const kasusGiziKurang = gizi.filter(g => g.statusGizi.includes('Kurang')).length;
+            const kasusOverweight = gizi.filter(g => g.statusGizi.includes('Overweight') || g.statusGizi.includes('Obesitas')).length;
+            const kiaRisti = kia.filter(k => k.risiko.includes('Tinggi')).length;
+            const topDiagnosa = diagnosa.length > 0 ? `${diagnosa[0].diagnosa} (${diagnosa[0].icd})` : 'Belum ada data';
+
+            const container = document.getElementById('ai-report-container');
+            container.innerHTML = `
+                <div class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-sm space-y-3">
+                    <div class="flex items-center gap-2 text-emerald-700 font-bold">
+                        <i class="fa-solid fa-heart-circle-check text-lg"></i>
+                        <h4>1. Ringkasan Epidemiologi & Klinis</h4>
+                    </div>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Dari total <strong>${pasien.length} pasien</strong> terdaftar, tercatat <strong>${pemeriksaan.length} kunjungan pemeriksaan fisik</strong> dan <strong>${diagnosa.length} penegakan diagnosa</strong>. 
+                        Diagnosa terbaru yang mendominasi adalah <strong>${topDiagnosa}</strong>. Terdeteksi <strong>${kasusHipertensi} pasien</strong> dengan indikator tekanan darah tinggi yang memerlukan pemantauan Program Pengelolaan Penyakit Kronis (Prolanis).
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-3">
+                    <div class="flex items-center gap-2 text-amber-700 font-bold">
+                        <i class="fa-solid fa-bowl-food text-lg"></i>
+                        <h4>2. Analisis Status Gizi (Node C.1)</h4>
+                    </div>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Berdasarkan kalkulasi antropometri (BB, TB, dan LILA) pada <strong>${gizi.length} pasien</strong> di Poli Gizi: ditemukan <strong>${kasusGiziKurang} kasus Gizi Kurang/KEK</strong> dan <strong>${kasusOverweight} kasus Overweight/Obesitas</strong>. 
+                        Rekomendasi AI: Tingkatkan frekuensi konseling diet seimbang dan distribusi PMT pada kelompok rentan.
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl border border-pink-200 shadow-sm space-y-3">
+                    <div class="flex items-center gap-2 text-pink-700 font-bold">
+                        <i class="fa-solid fa-person-pregnant text-lg"></i>
+                        <h4>3. Evaluasi Kesehatan Ibu & Anak (Node D.1)</h4>
+                    </div>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Tercatat <strong>${kia.length} layanan KIA</strong> aktif (ANC, Imunisasi, & KB) dengan <strong>${kiaRisti} kasus Risiko Tinggi (Risti)</strong>. 
+                        Rekomendasi AI: Pastikan jadwal kunjungan ulang K1-K4 ibu hamil serta cakupan imunisasi dasar lengkap tetap terjaga di atas target SPM Puskesmas.
+                    </p>
+                </div>
+            `;
+        }
+
+        // ==================== 9. FITUR EXPORT PDF & WORD (.DOC) ====================
+        function exportModuleData(moduleKey, format) {
+            const mapConfig = {
+                'pemeriksaan': { key: STORAGE_KEYS.PEMERIKSAAN, title: 'LAPORAN RIWAYAT PEMERIKSAAN & ANTROPOMETRI (B.1)' },
+                'gizi': { key: STORAGE_KEYS.GIZI, title: 'LAPORAN PELAYANAN & ANALISIS GIZI (C.1)' },
+                'kia': { key: STORAGE_KEYS.KIA, title: 'LAPORAN KESEHATAN IBU DAN ANAK / KIA (D.1)' },
+                'diagnosa': { key: STORAGE_KEYS.DIAGNOSA, title: 'LAPORAN RIWAYAT DIAGNOSA & TERAPI MEDIS (E)' },
+                'laporan_rm': { key: STORAGE_KEYS.LAPORAN_RM, title: 'LAPORAN REKAPITULASI REKAM MEDIS PUSKESMAS (F)' }
+            };
+
+            const cfg = mapConfig[moduleKey];
+            const data = getData(cfg.key);
+            if (data.length === 0) {
+                return showToast('Tidak ada data untuk diekspor!', 'error');
+            }
+
+            const headers = Object.keys(data[0]).filter(k => k !== 'id');
+            let tableHTML = `
+                <div style="font-family: Arial, sans-serif; color: #1e293b;">
+                    <h2 style="text-align:center; color:#047857; margin-bottom:4px;">PEMERINTAH KOTA / DINAS KESEHATAN</h2>
+                    <h3 style="text-align:center; margin-top:0;">PUSKESMAS TERPADU - SISTEM INFORMASI PUSKESMAS (SIP)</h3>
+                    <hr style="border:1px solid #047857; margin-bottom:16px;">
+                    <h4 style="margin-bottom:10px;">${cfg.title}</h4>
+                    <p style="font-size:12px; color:#475569;">Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')} | Petugas: ${currentUser ? currentUser.username : 'Admin'}</p>
+                    <table border="1" cellspacing="0" cellpadding="8" style="width:100%; border-collapse:collapse; font-size:12px;">
+                        <thead>
+                            <tr style="background-color:#d1fae5; text-transform:uppercase;">
+                                ${headers.map(h => `<th>${h}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.map(row => `<tr>${headers.map(h => `<td>${row[h]}</td>`).join('')}</tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            if (format === 'word') {
+                downloadWordFile(tableHTML, `${moduleKey}_puskesmas.doc`);
+                showToast('File Word (.doc) berhasil diunduh!', 'success');
+            } else {
+                triggerPrintPDF(tableHTML);
+            }
+        }
+
+        function exportAIReport(format) {
+            generateAIAnalysis();
+            const aiCards = document.getElementById('ai-report-container').innerText;
+            const htmlContent = `
+                <div style="font-family: Arial, sans-serif; color: #1e293b; line-height:1.6;">
+                    <h2 style="text-align:center; color:#047857;">LAPORAN ANALISIS EKSEKUTIF AI - PUSKESMAS TERPADU</h2>
+                    <p style="text-align:center; font-size:12px;">Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
+                    <hr>
+                    <div style="white-space: pre-line; font-size:13px; margin-top:16px;">${aiCards}</div>
+                </div>
+            `;
+            if (format === 'word') {
+                downloadWordFile(htmlContent, 'Laporan_Analisis_AI_Puskesmas.doc');
+                showToast('Laporan AI (Word) berhasil diunduh!', 'success');
+            } else {
+                triggerPrintPDF(htmlContent);
+            }
+        }
+
+        function downloadWordFile(htmlContent, filename) {
+            const preHtml = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Export SIP</title></head><body>";
+            const postHtml = "</body></html>";
+            const blob = new Blob(['\ufeff', preHtml + htmlContent + postHtml], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function triggerPrintPDF(htmlContent) {
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = htmlContent;
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+        }
+
+        // ==================== 10. SINKRONISASI DROPDOWN PASIEN (A.1) & UI ====================
+        function populatePasienSelectors() {
+            const list = getData(STORAGE_KEYS.PASIEN);
+            const optionsHTML = list.length > 0
+                ? list.map(p => `<option value="${p.id}">${p.id} - ${p.nama} (NIK: ${p.nik})</option>`).join('')
+                : `<option value="">-- Belum ada pasien terdaftar di Modul A --</option>`;
+
+            document.querySelectorAll('.pasien-selector').forEach(select => {
+                select.innerHTML = optionsHTML;
+            });
+
+            document.getElementById('header-patient-count').textContent = list.length;
+        }
+
+        function refreshAllUI() {
+            populatePasienSelectors();
+            renderTablePasien();
+            renderTablePemeriksaan();
+            renderTableGizi();
+            renderTableKIA();
+            renderTableDiagnosa();
+            renderTableRM();
+        }
+
+        // Jalankan saat halaman dimuat
+        window.addEventListener('DOMContentLoaded', () => {
+            initStorage();
+            refreshAllUI();
+        });
+    </script>
+</body>
+</html>
